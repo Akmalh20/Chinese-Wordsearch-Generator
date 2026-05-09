@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chinese Wordsearch Pro Optimized HD</title>
+    <!-- Library Utama -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://unpkg.com/pinyin-pro"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@900&family=Inter:wght@400;700;900&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+        }
+
+        /* GRID UI UNTUK SKRIN */
+        .ui-grid {
+            display: grid;
+            gap: 1px;
+            background-color: #000;
+            border: 2px solid #000;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .ui-cell {
+            background-color: #fff;
+            aspect-ratio: 1/1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Noto Sans SC', sans-serif;
+            font-weight: 900;
+            line-height: 1;
+        }
+
+        /* AREA PENJANAAN PDF (VIRTUAL) */
+        #pdfRenderArea {
+            position: absolute;
+            left: -9999px;
+            top: 0;
+            width: 1000px;
+            background: white;
+            padding: 70px;
+            display: flex;
+            flex-direction: column;
+            min-height: 1414px;
+        }
+
+        .pdf-grid-table {
+            border-collapse: collapse;
+            margin: 0 auto;
+            border: 4px solid #000;
+        }
+
+        .pdf-grid-table td {
+            border: 2px solid #000;
+            padding: 0;
+            margin: 0;
+            background-color: #fff;
+            vertical-align: middle;
+            text-align: center;
+        }
+
+        .char-svg {
+            display: block;
+            margin: 0 auto;
+        }
+
+        #loader {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.95);
+            z-index: 9999;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            flex-direction: column;
+            backdrop-filter: blur(8px);
+        }
+    </style>
+</head>
+<body class="pb-10">
+
+    <div id="loader">
+        <div class="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-4"></div>
+        <p class="font-black text-xl tracking-widest uppercase">Menjana PDF Ringan...</p>
+        <p class="text-slate-400 mt-2 italic text-sm">Mengoptimumkan kualiti HD tanpa saiz besar.</p>
+    </div>
+
+    <div class="max-w-4xl mx-auto px-4 mt-6">
+        <header class="flex flex-col sm:flex-row justify-between items-center bg-white p-6 rounded-3xl shadow-sm mb-6 gap-4 border border-slate-200">
+            <div class="flex items-center gap-3">
+                <div class="bg-blue-600 p-2 rounded-xl text-white font-black text-xl">PRO</div>
+                <h1 class="text-xl font-black text-slate-800 tracking-tight uppercase">Chinese Wordsearch</h1>
+            </div>
+            <div class="flex bg-slate-100 p-1 rounded-2xl w-full sm:w-auto">
+                <button onclick="setLanguage('bm')" id="btn-bm" class="flex-1 sm:px-8 py-2 rounded-xl text-sm font-black transition">BM</button>
+                <button onclick="setLanguage('bi')" id="btn-bi" class="flex-1 sm:px-8 py-2 rounded-xl text-sm font-black transition">BI</button>
+            </div>
+        </header>
+
+        <!-- Panel Kawalan -->
+        <div class="bg-white p-6 sm:p-10 rounded-[2.5rem] shadow-2xl border border-slate-200 mb-8">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-8">
+                <div class="col-span-full">
+                    <label id="lbl-title" class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-[0.2em]">Tajuk Permainan</label>
+                    <input type="text" id="gameTitle" class="w-full p-4 bg-slate-50 border-2 border-slate-100 rounded-2xl focus:border-blue-500 outline-none font-black text-xl text-slate-800" value="KOSA KATA HAIWAN">
+                </div>
+                
+                <div class="col-span-full sm:col-span-1">
+                    <label id="lbl-size" class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-[0.2em]">Saiz Grid (4-20)</label>
+                    <input type="range" id="gridSize" min="4" max="20" value="12" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600 my-4" oninput="updateSizeDisplay(this.value)">
+                    <div id="sizeVal" class="text-center font-bold text-blue-600 italic">Saiz: 12 x 12</div>
+                </div>
+
+                <div class="flex items-center justify-between bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                    <span id="lbl-toggle-py" class="text-sm font-black text-slate-700">Paparkan Pinyin:</span>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="showPinyin" class="sr-only peer" checked onchange="updateUI()">
+                        <div class="w-14 h-7 bg-slate-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[4px] after:left-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-6 after:transition-all peer-checked:bg-blue-600"></div>
+                    </label>
+                </div>
+
+                <div class="col-span-full">
+                    <label id="lbl-instr" class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-[0.2em]">Arahan Permainan</label>
+                    <input type="text" id="gameInstructions" class="w-full p-4 bg-slate-50 border-2 border-slate-100 rounded-2xl italic focus:border-blue-500 outline-none" value="Cari perkataan yang tersembunyi!">
+                </div>
+
+                <div class="col-span-full">
+                    <label id="lbl-words" class="text-[10px] font-black uppercase text-blue-500 mb-2 block tracking-[0.2em]">Senarai Perkataan (Koma)</label>
+                    <textarea id="wordList" rows="3" class="w-full p-5 bg-slate-50 border-2 border-slate-100 rounded-2xl font-mono text-xl focus:border-blue-500 outline-none">猫, 狗, 兔子, 大象, 狮子, 老虎, 长颈鹿, 熊猫, 猴子, 蛇</textarea>
+                </div>
+            </div>
+
+            <div class="mt-10 flex flex-col sm:flex-row gap-5">
+                <button onclick="generateNew()" id="btn-generate" class="w-full sm:flex-1 bg-slate-900 text-white px-8 py-5 rounded-2xl font-black hover:bg-black transition transform active:scale-95 shadow-xl uppercase tracking-wider">Bina Grid</button>
+                <button onclick="downloadPDF()" id="btn-pdf" class="w-full sm:flex-1 bg-blue-600 text-white px-8 py-5 rounded-2xl font-black hover:bg-blue-700 transition flex items-center justify-center gap-3 shadow-xl shadow-blue-200 uppercase tracking-wider">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                    Simpan PDF HD
+                </button>
+            </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-[2.5rem] shadow-sm border border-slate-200">
+            <h3 class="text-center text-slate-400 font-black text-[10px] tracking-[0.3em] uppercase mb-6">Pratonton Skrin</h3>
+            <div id="uiGridContainer" class="ui-grid"></div>
+        </div>
+    </div>
+
+    <!-- AREA RENDERING PDF (TERSEMBUNYI) -->
+    <div id="pdfRenderArea">
+        <div class="text-center mb-16">
+            <h1 id="pdfTitle" class="text-7xl font-black tracking-[0.2em] mb-6 text-black"></h1>
+            <div class="flex justify-center">
+                <p id="pdfInstr" class="text-3xl italic font-bold border-y-4 border-black py-4 px-16 inline-block"></p>
+            </div>
+        </div>
+        
+        <div class="flex-grow flex items-center justify-center">
+            <table id="pdfGridTable" class="pdf-grid-table"></table>
+        </div>
+
+        <div class="mt-16 border-t-[8px] border-black pt-12">
+            <h2 id="pdfBankTitle" class="text-4xl font-black mb-10 tracking-tighter uppercase"></h2>
+            <div id="pdfWordBank" class="grid grid-cols-4 gap-y-12 gap-x-10"></div>
+        </div>
+    </div>
+
+    <script>
+        const { pinyin } = window.pinyinPro;
+        const fillerChars = "的一是在不了有和人这中大为上个国我以要他时来用们生到作地于出就分对成会可主发年样能下后生自里".split("");
+        
+        const langData = {
+            bm: {
+                title: "Tajuk Permainan", size: "Saiz Grid (4-20)", instr: "Arahan Permainan",
+                words: "Senarai Perkataan (Koma)", togglePy: "Paparkan Pinyin:",
+                btnGen: "BINA GRID", btnPdf: "SIMPAN PDF HD", bank: "BANK PERKATAAN",
+                defaultTitle: "KOSA KATA HAIWAN", defaultInstr: "Cari perkataan yang tersembunyi!",
+                sizeLabel: "Saiz"
+            },
+            bi: {
+                title: "Game Title", size: "Grid Size (4-20)", instr: "Instructions",
+                words: "Word List (Comma)", togglePy: "Show Pinyin:",
+                btnGen: "GENERATE GRID", btnPdf: "SAVE PDF HD", bank: "WORD BANK",
+                defaultTitle: "ANIMAL VOCABULARY", defaultInstr: "Find the hidden words!",
+                sizeLabel: "Size"
+            }
+        };
+
+        let currentLang = 'bm';
+        let currentGrid = [];
+        let currentWords = [];
+        let currentSize = 12;
+
+        function updateSizeDisplay(val) {
+            currentSize = parseInt(val);
+            document.getElementById('sizeVal').innerText = `${langData[currentLang].sizeLabel}: ${val} x ${val}`;
+            generateNew();
+        }
+
+        function setLanguage(lang) {
+            currentLang = lang;
+            const d = langData[lang];
+            document.getElementById('lbl-title').innerText = d.title;
+            document.getElementById('lbl-size').innerText = d.size;
+            document.getElementById('lbl-instr').innerText = d.instr;
+            document.getElementById('lbl-words').innerText = d.words;
+            document.getElementById('lbl-toggle-py').innerText = d.togglePy;
+            document.getElementById('btn-generate').innerText = d.btnGen;
+            document.getElementById('btn-pdf').innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg> ${d.btnPdf}`;
+            
+            updateSizeDisplay(document.getElementById('gridSize').value);
+
+            ['bm', 'bi'].forEach(l => {
+                const btn = document.getElementById(`btn-${l}`);
+                btn.className = lang === l ? 
+                    'flex-1 sm:px-8 py-2 rounded-xl text-sm font-black bg-slate-900 text-white shadow-lg' : 
+                    'flex-1 sm:px-8 py-2 rounded-xl text-sm font-black text-slate-400 hover:text-slate-600 transition';
+            });
+        }
+
+        function generateNew() {
+            const wordsRaw = document.getElementById('wordList').value;
+            const words = wordsRaw.split(/[,,，]/).map(w => w.trim()).filter(w => w.length > 0);
+            if (words.length === 0) return;
+
+            let grid = Array(currentSize).fill().map(() => Array(currentSize).fill(null));
+            const sortedWords = [...words].sort((a, b) => b.length - a.length);
+            const placedWords = [];
+
+            sortedWords.forEach(word => {
+                if (placeWord(grid, word, currentSize)) placedWords.push(word);
+            });
+
+            for (let r = 0; r < currentSize; r++) {
+                for (let c = 0; c < currentSize; c++) {
+                    if (!grid[r][c]) grid[r][c] = fillerChars[Math.floor(Math.random() * fillerChars.length)];
+                }
+            }
+
+            currentGrid = grid;
+            currentWords = placedWords;
+            updateUI();
+        }
+
+        function placeWord(grid, word, size) {
+            const directions = [[0,1],[1,0],[1,1],[-1,1],[0,-1],[-1,0],[1,-1],[-1,-1]];
+            let attempts = 0;
+            while (attempts < 800) {
+                const dir = directions[Math.floor(Math.random() * directions.length)];
+                const r = Math.floor(Math.random() * size);
+                const c = Math.floor(Math.random() * size);
+                if (canPlace(grid, word, r, c, dir, size)) {
+                    for (let i = 0; i < word.length; i++) grid[r + i*dir[0]][c + i*dir[1]] = word[i];
+                    return true;
+                }
+                attempts++;
+            }
+            return false;
+        }
+
+        function canPlace(grid, word, r, c, dir, size) {
+            for (let i = 0; i < word.length; i++) {
+                const nr = r + i*dir[0], nc = c + i*dir[1];
+                if (nr<0 || nr>=size || nc<0 || nc>=size) return false;
+                if (grid[nr][nc] && grid[nr][nc] !== word[i]) return false;
+            }
+            return true;
+        }
+
+        function updateUI() {
+            const container = document.getElementById('uiGridContainer');
+            container.innerHTML = '';
+            container.style.gridTemplateColumns = `repeat(${currentSize}, 1fr)`;
+            
+            currentGrid.flat().forEach(char => {
+                const div = document.createElement('div');
+                div.className = 'ui-cell border-slate-100 border';
+                div.style.fontSize = `${Math.min(1.8, 18/currentSize)}rem`;
+                div.innerText = char;
+                container.appendChild(div);
+            });
+        }
+
+        async function downloadPDF() {
+            const loader = document.getElementById('loader');
+            loader.style.display = 'flex';
+            
+            try {
+                const title = document.getElementById('gameTitle').value.toUpperCase();
+                const instr = document.getElementById('gameInstructions').value;
+                const showPinyin = document.getElementById('showPinyin').checked;
+
+                document.getElementById('pdfTitle').innerText = title;
+                document.getElementById('pdfInstr').innerText = instr;
+                document.getElementById('pdfBankTitle').innerText = langData[currentLang].bank;
+
+                const table = document.getElementById('pdfGridTable');
+                table.innerHTML = '';
+                
+                const maxTableWidth = 860;
+                const cellSize = Math.floor(maxTableWidth / currentSize);
+
+                for (let r = 0; r < currentSize; r++) {
+                    const tr = document.createElement('tr');
+                    for (let c = 0; c < currentSize; c++) {
+                        const td = document.createElement('td');
+                        td.style.width = `${cellSize}px`;
+                        td.style.height = `${cellSize}px`;
+                        
+                        const char = currentGrid[r][c];
+                        const fontSize = Math.floor(cellSize * 0.65);
+                        
+                        td.innerHTML = `
+                            <svg class="char-svg" width="${cellSize}" height="${cellSize}" viewBox="0 0 ${cellSize} ${cellSize}">
+                                <text x="50%" y="52%" text-anchor="middle" dominant-baseline="central" font-family="'Noto Sans SC', sans-serif" font-weight="900" font-size="${fontSize}px" fill="black">${char}</text>
+                            </svg>
+                        `;
+                        tr.appendChild(td);
+                    }
+                    table.appendChild(tr);
+                }
+
+                const bank = document.getElementById('pdfWordBank');
+                bank.innerHTML = '';
+                currentWords.forEach(word => {
+                    const item = document.createElement('div');
+                    const py = showPinyin ? `<div class="text-lg text-gray-500 font-bold uppercase leading-none mb-2">${pinyin(word)}</div>` : '';
+                    item.innerHTML = `${py}<div class="text-4xl font-black tracking-tight">□ ${word}</div>`;
+                    bank.appendChild(item);
+                });
+
+                // Tunggu render SVG selesai
+                await new Promise(r => setTimeout(r, 800));
+
+                const canvas = await html2canvas(document.getElementById('pdfRenderArea'), {
+                    scale: 3, // Skala 3x sudah cukup tajam untuk HD tanpa fail terlalu besar
+                    useCORS: true,
+                    backgroundColor: '#ffffff',
+                    logging: false,
+                    scrollX: 0,
+                    scrollY: 0,
+                    imageTimeout: 0
+                });
+
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF('p', 'mm', 'a4');
+                
+                // MENGECILKAN SAIZ FAIL: Menggunakan format JPEG dengan pemampatan 80% (0.8)
+                const imgData = canvas.toDataURL('image/jpeg', 0.8);
+                pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+                
+                pdf.save(`${title.replace(/\s+/g, '_')}_HD.pdf`);
+            } catch (e) {
+                console.error(e);
+                alert("Gagal menjana PDF. Sila cuba lagi.");
+            } finally {
+                loader.style.display = 'none';
+            }
+        }
+
+        window.onload = () => setLanguage('bm');
+    </script>
+</body>
+</html>
+
+l
